@@ -4,7 +4,7 @@
 
 - **Scope:** av-cam CC 3D LUT and gamma, the Arrivederci/ARRI color work, debayer/PSF/detail stages, RAW develop, IMX284, CXD90045 DFE sensor front-end (DrvSGC0, SyncSeq, DfeTop, SLVS-EC, RdcW0), Open Gate and high-bit-depth paths, AIF DMA, the RCRAW probes, and the candidate mobile GPU 36-exposure ARW roll pipelines (SpektraFilm and fotufilm-engine).
 - **Evidence span:** see record index; last reviewed 2026-12-01.
-- **Deep review:** 1 of 800 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
+- **Deep review:** 1 of 801 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
 - **Status legend:** PHYSICAL = observed on the camera/host; OFFLINE = disassembly, Unicorn or static proof; INFERENCE = argued from evidence, not observed directly; RETRACTED/REFUTED = do not rely on, kept to prevent re-derivation.
 
 The evidence records are authoritative; follow the links before acting on a claim.
@@ -245,6 +245,7 @@ Current knowledge:
 - **C2667** `OFFLINE` Three original call sites reproduce signed calibration-row selection, overrides and Q8 blending. Two stock extracts each yield 2,204 selector returns and 2,463 published matrices per observation profile. ([E2667](../evidence/2667-avcam-photographic-matrix-row-selector.md))
 - **C2669** `OFFLINE` The registered photographic matrix publisher returns through its original epilogue and writes signed gain-scaled matrices in byte order. Each stock extraction reproduces 421 matrices across 44 valid configurations and 15 matrices across two diagnostics, with matching hook-free controls. ([E2669](../evidence/2669-avcam-photographic-matrix-set-publication.md))
 - **C8169** `OFFLINE` Three ZV-E10 2.02 grid calls target offset 0x539280 (VA 0x63AFF280). The axes, 405-node permutation and chroma tables match the ILCE-6400 2.00 updater. Both pairs of readers passed 1,286 cases per build in Unicorn. Mode selection and effects on camera pixels remain open. ([E0902](../evidence/0902-zve10-chroma-grid-entry-and-tables.md))
+- **C2000001** `OPEN` In the BIONZ XR CP, CalColorParamSlctMov (0x22aeec) dispatches on PP_COLOR_MODE (ctx+0x17) and gives S-Cinetone (23, SCHROME) a unique case (0x22b3d6) setting a look descriptor byte; FUN_00228d9c resolves the descriptor to a pointer (entry*0xa2+0x1530cb3, or a step-0x500 switch) into a color-param catalog above the CP image in DRAM, i.e. assembled at boot. The exact S-Cinetone 3x3/gamma/LUT coefficients are not reachable from the static image; the mechanism and addresses are fixed, the coefficient mapping is open. ([E2000001](../evidence/2000001-cp-scinetone-color-param-selector-and-dram-catalog.md))
 
 Do not rely on:
 
@@ -1690,6 +1691,18 @@ Current knowledge:
 
 - **C2667** `OFFLINE` Three original call sites reproduce signed calibration-row selection, overrides and Q8 blending. Two stock extracts each yield 2,204 selector returns and 2,463 published matrices per observation profile. ([E2667](../evidence/2667-avcam-photographic-matrix-row-selector.md))
 
+### <a id="img-cp-color-param-selector"></a>BIONZ XR CP color-param selector (CalColorParamSlctMov/Stl)
+
+`img.cp-color-param-selector` | function
+
+CP matrix-side picture-profile selector: dispatches on PP_COLOR_MODE and resolves a color-param descriptor that a consumer turns into a pointer into a boot-assembled DRAM color-param catalog. S-Cinetone (PP_COLOR_MODE 23) has a unique look case.
+
+Aliases: `0x22aeec`, `0x22b686`, `CalColorParamSlctMov`, `CalColorParamSlctStl`
+
+Current knowledge:
+
+- **C2000001** `OPEN` In the BIONZ XR CP, CalColorParamSlctMov (0x22aeec) dispatches on PP_COLOR_MODE (ctx+0x17) and gives S-Cinetone (23, SCHROME) a unique case (0x22b3d6) setting a look descriptor byte; FUN_00228d9c resolves the descriptor to a pointer (entry*0xa2+0x1530cb3, or a step-0x500 switch) into a color-param catalog above the CP image in DRAM, i.e. assembled at boot. The exact S-Cinetone 3x3/gamma/LUT coefficients are not reachable from the static image; the mechanism and addresses are fixed, the coefficient mapping is open. ([E2000001](../evidence/2000001-cp-scinetone-color-param-selector-and-dram-catalog.md))
+
 ### <a id="img-photometric-vector-owner"></a>Photometric vector publication and exposure adjustment
 
 `img.photometric-vector-owner` | function
@@ -1821,7 +1834,7 @@ Current knowledge:
 
 Related: [Open Gate user-space recording gates and XAVC S muxer](#img-opengate-user-space-gates)
 
-## Record index (800 files)
+## Record index (801 files)
 
 Extracted from the files themselves: title, first date, and up to two lines that mention a correction, retraction or supersession. Every file under `docs/evidence/` belongs to at least one area.
 
@@ -2006,6 +2019,7 @@ Extracted from the files themselves: title, first date, and up to two lines that
 | [E1997](../evidence/1997-avcam-capture-exposure-split-and-residual.md) |  | Capture exposure components and signed residual |  | Use Python, Unicorn 2.1.4, Capstone 5.0.7 and the corrected project SQLite index. Set PACKET to the directory holding both scripts. Run from the checkout root with independently extracted inputs. |
 | [E1998](../evidence/1998-avcam-astra-output-size-and-geometry-transfer.md) |  | Astra output size and geometry transfer |  | Stock ILCE-6400 v2.00 ORIL is 16,674,456 bytes at `0x635c6000`, SHA-256 `90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e`. The corrected 58,144-row index assigns the unique 504-byte prologue `0x63b1e5f4`… / Run from the repository root with pinned main `e888e0ba`. Use Python, Unicorn 2.1.4, Capstone 5.0.7 and the corrected first-party index with xrefs. Set `PACKET` to the directory containing both scripts. E9105 concerns a… |
 | [E2000](../evidence/2000-avcam-capture-exposure-reference-predicate.md) |  | Capture exposure reference predicate |  | The corrected index gives the predicate one 56-byte S9R row. Its index span extends beyond the last reachable return at `0x63db5774`; / Use Python, Unicorn 2.1.4, Capstone 5.0.7 and the corrected stock project index. Set PACKET to the directory containing both scripts, then run from the repository root. |
+| [E2000001](../evidence/2000001-cp-scinetone-color-param-selector-and-dram-catalog.md) | 2026-12-18 | BIONZ XR CP: the S-Cinetone color-param path is a look selector into a boot-assembled DRAM catalog, not a plain backup matrix slot |  | AP-side (appFw.so): the `SELECT_LUT` enum is a different feature (correction) |
 | [E2001](../evidence/2001-avcam-panorama-callback-registration-and-consumers.md) |  | Panorama callback arguments and saved-result consumers |  |  |
 | [E2002](../evidence/2002-avcam-photo-geometry-selection-scaling-and-clipping.md) |  | Photo geometry selection, scaling and clipping |  | The stock ILCE-6400 v2.00 ORIL image contains 16,674,456 bytes at `0x635c6000` with SHA-256 `90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e`. The corrected SQLite index places these three exact Thumb en… / Place the accompanying scripts together under `PACKET`. Run from the repository root with Python, Unicorn 2.1.4 and Capstone 5.0.7. Supply two local original extractions and the corrected SQLite index. Membership default… |
 | [E2003](../evidence/2003-avcam-panorama-row-overlap-and-allowance.md) |  | Panorama row overlap and allowance |  | The corrected index assigns both exact prologues to S9R. The membership audit checked merged main `dbc5b7e5`, #412, #419 and #421, including the merged exact leaf ledger. E1996 references `0x63d2a1a2` only as the exclusi… / Place the two scripts together under `PACKET`. Run from the repository root with Unicorn 2.1.4, Capstone 5.0.7 and the image-matched corrected index. Optional revisions after the index add local overlap checks. |

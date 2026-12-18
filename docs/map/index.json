@@ -2255,7 +2255,8 @@
         "C2666",
         "C2667",
         "C2669",
-        "C8169"
+        "C8169",
+        "C2000001"
       ],
       "inactive_claims": [
         "C7940"
@@ -3885,6 +3886,23 @@
       "anchor": "imaging-pipeline.md#img-color-calibration-matrix-selector",
       "active_claims": [
         "C2667"
+      ],
+      "inactive_claims": []
+    },
+    "img.cp-color-param-selector": {
+      "area": "imaging-pipeline",
+      "name": "BIONZ XR CP color-param selector (CalColorParamSlctMov/Stl)",
+      "kind": "function",
+      "address": null,
+      "aliases": [
+        "0x22aeec",
+        "0x22b686",
+        "CalColorParamSlctMov",
+        "CalColorParamSlctStl"
+      ],
+      "anchor": "imaging-pipeline.md#img-cp-color-param-selector",
+      "active_claims": [
+        "C2000001"
       ],
       "inactive_claims": []
     },
@@ -28677,6 +28695,15 @@
         "id": "C231",
         "file": "2000-avcam-capture-exposure-reference-predicate.md",
         "status": "verified-offline"
+      }
+    ],
+    "E2000001": [
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C2000001",
+        "file": "2000001-cp-scinetone-color-param-selector-and-dram-catalog.md",
+        "status": "open"
       }
     ],
     "E2001": [
@@ -67497,6 +67524,9 @@
     "2000-avcam-capture-exposure-reference-predicate.md": [
       "imaging-pipeline",
       "qemu-a6400"
+    ],
+    "2000001-cp-scinetone-color-param-selector-and-dram-catalog.md": [
+      "imaging-pipeline"
     ],
     "2001-avcam-panorama-callback-registration-and-consumers.md": [
       "imaging-pipeline",

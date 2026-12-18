@@ -10,6 +10,7 @@ av-cam CC 3D LUT and gamma, the Arrivederci/ARRI color work, debayer/PSF/detail 
 evidence_span = "see record index"
 reviewed = "2026-12-01"
 records = [
+  "E2000001",
   "E0898:a6400",
   "E0897:a6400",
   "E0896:a6400",
@@ -1319,6 +1320,13 @@ kind = "function"
 name = "Photographic calibration matrix selection"
 aliases = ["0x63ad5518"]
 summary = "Selects the signed matrix row, applies the enabled override and blends selector five by its byte strength."
+
+[[entity]]
+id = "img.cp-color-param-selector"
+kind = "function"
+name = "BIONZ XR CP color-param selector (CalColorParamSlctMov/Stl)"
+aliases = ["0x22aeec", "0x22b686", "CalColorParamSlctMov", "CalColorParamSlctStl"]
+summary = "CP matrix-side picture-profile selector: dispatches on PP_COLOR_MODE and resolves a color-param descriptor that a consumer turns into a pointer into a boot-assembled DRAM color-param catalog. S-Cinetone (PP_COLOR_MODE 23) has a unique look case."
 
 [[entity]]
 id = "img.photometric-vector-owner"
@@ -6671,3 +6679,10 @@ entities = ["img.opengate-user-space-gates", "img.recording-paths"]
 status = "verified-offline"
 text = "The E0895 estimate for 3080 active lines is 3080 × 2160 / 3376 ≈ 1970.6 output rows. The separate Patch B v3 QEMU test used 177 sites and reported in_h=4016 and v_step_q12=6888. The 28-site 5.1K-Safe v2 configuration specifies 3840x2160 coded video with a 3840x2560 track header. The closed QEMU clip was HD. E0896 records the later 4K camera clip C0310.MP4."
 evidence = ["E0895:a6400", "E0896:a6400"]
+
+[[claim]]
+id = "C2000001"
+entities = ["img.cp-color-param-selector", "img.cc-lut"]
+status = "open"
+text = "In the BIONZ XR CP, CalColorParamSlctMov (0x22aeec) dispatches on PP_COLOR_MODE (ctx+0x17) and gives S-Cinetone (23, SCHROME) a unique case (0x22b3d6) setting a look descriptor byte; FUN_00228d9c resolves the descriptor to a pointer (entry*0xa2+0x1530cb3, or a step-0x500 switch) into a color-param catalog above the CP image in DRAM, i.e. assembled at boot. The exact S-Cinetone 3x3/gamma/LUT coefficients are not reachable from the static image; the mechanism and addresses are fixed, the coefficient mapping is open."
+evidence = ["E2000001"]
