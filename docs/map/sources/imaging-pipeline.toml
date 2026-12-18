@@ -10,6 +10,8 @@ av-cam CC 3D LUT and gamma, the Arrivederci/ARRI color work, debayer/PSF/detail 
 evidence_span = "see record index"
 reviewed = "2026-12-01"
 records = [
+  "E2000002",
+  "data/2000002-scinetone-*.json",
   "E2000001",
   "E0898:a6400",
   "E0897:a6400",

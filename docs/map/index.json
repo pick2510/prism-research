@@ -67528,6 +67528,9 @@
     "2000001-cp-scinetone-color-param-selector-and-dram-catalog.md": [
       "imaging-pipeline"
     ],
+    "2000002-scinetone-firmware-exact-definition-and-a7riva-port.md": [
+      "imaging-pipeline"
+    ],
     "2001-avcam-panorama-callback-registration-and-consumers.md": [
       "imaging-pipeline",
       "qemu-a6400"
@@ -73794,6 +73797,12 @@
     ],
     "cross_model/uvc-modules.tsv": [
       "platform-multidevice"
+    ],
+    "data/2000002-scinetone-gamma-fit.json": [
+      "imaging-pipeline"
+    ],
+    "data/2000002-scinetone-lut-fit.json": [
+      "imaging-pipeline"
     ],
     "external-a5000-mods/README.md": [
       "mods"

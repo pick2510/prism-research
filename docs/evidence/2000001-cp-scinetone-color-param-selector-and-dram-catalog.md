@@ -252,6 +252,40 @@ All three components are now firmware-exact and assembled (host-side, not commit
 - **Matrix:** `color_q10 = [963, 86, -25, -31, 1133, -78, -24, -322, 1370]` (slot m=15).
 - **3D LUT:** backup record `0x02a40005` (slot 1), 5×9×9 YCbCr signed-byte deltas, packed to the 1215-byte `refadr` format (3 planar 405-byte planes), 520 non-zero deltas.
 
+## Resolved — the a7R IVA picture-profile state is a PP on/off flag, not a slot index (2026-12-18)
+
+To bind the ported look to a picture profile, the question is whether the imaging pipeline exposes *which* of PP1–PP10 is selected. It does not. The a7R IVA PP state was read from the real `sony-a7rm4a` `pmemsave` dumps captured in [E0894](0894-ilce-7rm4a-113-filmsimulations-target-profile.md) (git-ignored, `artifacts/qemu-work/a7rm4a/runs-e0893/`; `pp_off.bin` vs `pp_8.bin`, span `0x035C6000`..`0x051C6000`, 28 MiB each — a PP-Off-vs-PP8 pair).
+
+Observation (byte diff of the two dumps):
+
+| PA | field | PP Off → PP8 |
+| --- | --- | --- |
+| `0x044E1E10` | `pp_mode` | `0 → 1` |
+| `0x044E1E14` | `pp_color_mode` | `0 → 11` (S-Gamut3.Cine) |
+| `0x044E1E35` | `pp_gamma_type` | `0 → 12` (S-Log3) |
+| `0x044E1E3D` | (tuning) | `0 → 5` |
+| `0x044E1E3F` | (tuning) | `0 → 249` |
+
+The decisive facts: `pp_mode` goes to **1**, not 8 — it is an **on/off** flag, not the slot number. The whole PP-state block holds only the **resolved** parameters the pipeline consumes (`pp_color_mode`, `pp_gamma_type`), never the PP1–PP10 index: across the entire 28 MiB diff only 26 scattered bytes take the value 8, none inside any PP structure (image/counter noise). The firmware resolves the PP selection into colour-mode + gamma **upstream** and discards the slot index before the CC stage.
+
+Consequence (contract): a strict per-slot gate (apply for PP1 only, not PP2–PP10) is **not available imaging-side** on the a7R IVA — the only PP signal a CC-stage hook can read is "a profile is active" (`pp_mode != 0`) plus the resolved colour-mode/gamma. This matches how the shipped looks key off a profile ([E0894](0894-ilce-7rm4a-113-filmsimulations-target-profile.md) `movie_pp8_embedded` gates on the S-Log3 / S-Gamut3.Cine signature, not a slot). Resolving an actual slot index would require a PP1 QEMU capture and, given the block carries no index byte, would very likely still show none.
+
+## PP-gate contract and gated colour-mod packaging — build + Unicorn only, no camera (2026-12-18)
+
+The ported S-Cinetone preset is delivered on the a7R IVA through the existing generic CC/EC replacement engine (`liro_cc`, target `a7rm4a_113`; vtable/EC-dir addresses as in [E0894](0894-ilce-7rm4a-113-filmsimulations-target-profile.md)), packaged as an SMOD v2 lifecycle mod that installs over the proven USB-chunk Mod Loader v2 route and reverts on battery pull ([E0900](0900-ilce-7rm4a-113-physical-run-probe-ok-card-read-eio.md)–[E0904](0904-ilce-7rm4a-113-filmsimulations-on-hardware.md)). Gating it to a picture profile added one firmware read to the resident hook.
+
+Gate contract (observation of the implemented engine change; the engine/mod source and binary are downstream artifacts, not committed here):
+
+- The resident CC hook reads a one-byte flag each frame at `pp_mode` VA `0x644E1E10` (= `0x60000000 + PA 0x044E1E10`, the engine's `FW_BASE + PA` convention). It applies the S-Cinetone bank only while that byte is non-zero (any Picture Profile active) and otherwise takes the engine's bypass path, which restores the stock matrix/LUT over the normal restore window and un-redirects the EC-gamma directory — so the look follows the camera's PP switch and PP Off passes stock through.
+- The gate pointer is carried in a field appended to the **end** of the engine's shared-memory ABI (offset `0x1510`, after `stock_slots`). This placement is required: the hand-written vtable trampoline hardcodes `orig_cap_fn` at SHM `+0x30` and `orig_live_fn` at `+0x4c` immediately after the 28-byte descriptor, so growing the descriptor would corrupt those offsets; appending at the struct end leaves every existing offset (descriptor, `orig_*`, `banks` at `+0x1b8`) unchanged. A zero pointer means "no gate" (always active), preserving the engine's prior behaviour for other targets.
+
+Verification (host-side; no camera):
+
+- Build is position-independent and NEON-free: the gated resident blob is 1332 bytes (was 1300; the thunk layout is unchanged — `CAP_THUNK0_OFF = 0x54`, `LIVE_THUNK0_OFF = 0x8c`, stride 8), and the packed SMOD v2 mod has **0 absolute relocations** (SHA-256 `d49e4a58e0197cbc8726a134c021636d05de9d899293b093582077dc8fe4e6ac`, host artifact, not committed).
+- Unicorn (real gated `bionz_cc_post` against emulated firmware RAM): gate **open** (`pp_mode=1`) applies the bank; gate **closed** (`pp_mode=0`) leaves stock untouched; the **on→off transition** restores the stock matrix and un-redirects the EC directory; gate **absent** (zero pointer) stays always-active (backward compatible). The mod's own install/uninstall lifecycle test confirms ON writes the SHM header/bank/`pp_gate_va = 0x644E1E10` and patches the vtables into the installed code, and OFF restores vtables + EC directory and zeroes the SHM magic.
+
+Status: **build + Unicorn only; not run on a physical ILCE-7RM4A.** The gate reads one byte per CC frame; its real-hardware effect is unverified. The engine, the mod source, and the compiled mod are downstream deliverables (they belong to `AlphaPrism-dev/prism-mods` and the USB launcher case in `AlphaPrism-dev/prism-loader`), not to this research repository.
+
 ## Boundaries
 
-Host tooling only: Ghidra headless on a read-only, git-ignored CP image, and an offline read-only Python byte scan of read-only, git-ignored factory backups (a7R V `CX89200_ALLLANG.bin` and a7R IVA `CX88900_ALLLANG.bin`). No camera, USB, SD, or `/dev/mem` access. No firmware, raw dumps, or decompiled C is committed — only addresses, the register/struct layout, matrix/LUT coefficient values that are camera-tuning constants (not copyrightable code), and the plain-English selection contract.
+Host tooling only: Ghidra headless on a read-only, git-ignored CP image, an offline read-only Python byte scan of read-only, git-ignored factory backups (a7R V `CX89200_ALLLANG.bin` and a7R IVA `CX88900_ALLLANG.bin`), and a read-only byte diff of the git-ignored a7R IVA QEMU `pmemsave` dumps from [E0894](0894-ilce-7rm4a-113-filmsimulations-target-profile.md). No camera, USB, SD, or `/dev/mem` access. No firmware, raw dumps, or decompiled C is committed — only addresses, the register/struct layout, matrix/LUT coefficient values that are camera-tuning constants (not copyrightable code), and the plain-English selection and gate contracts. The firmware-exact bank payload (verbatim-derived LUT bytes in particular) and the compiled mod binary are **not** committed in any repository; they are built as release assets outside git, per `AlphaPrism-dev/prism-mods` policy.
