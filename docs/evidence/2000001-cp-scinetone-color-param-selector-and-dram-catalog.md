@@ -236,6 +236,22 @@ Octave-doubling segmentation is the canonical way to sample a **linear** signal 
 
 Consequence: **row 39 is an exact function of 16-bit linear input**, with every sample abscissa known from the firmware. This is the same class of axis the BIONZ X EC-gamma stage uses (13-bit linear knots, see [E0505](0505-av-cam-cc-3dlut-and-ec-gamma-pipeline.md)), so porting row 39 to the a7R IVA EC-gamma is a well-defined linear→linear resample rather than a blind one. (The earlier concern that a uniform resample would misplace the tone is confirmed: the axis is strongly non-uniform/shadow-dense.)
 
+## Resolved — the S-Cinetone color matrix is a7R IVA backup slot m=15 (code 0x15 / 709) (2026-12-18)
+
+The S-Cinetone color-reproduction matrix (`PP_COLOR_MODE 23` → matrix code `0x15`) is, on the ILCE-7RM4A, the 24-slot color-mode table entry **m = 15** (B-block slot 0): Q10 `[963, 86, -25, -31, 1133, -78, -24, -322, 1370]` (each row sums to 1024). The matrix is **byte-identical between the a7R V and a7R IVA** (shared 61 MP sensor); the ILCE-1 differs (different sensor), so the matrix must be read from the a7R V/IVA backup, not the a1 CP image used for the gamma/LUT work.
+
+Slot identification (the table index is not the matrix code directly; the av-cam selector uses a TBB class map, see [E2667](2667-avcam-photographic-matrix-row-selector.md)): the CP selector's creative-look codes `0x15..0x1d` map linearly onto the B-block slots `m = 15..23`. The mapping is validated at its far end — code `0x1d` → `m = 23`, which is the S-Gamut3.Cine anchor `[1063, -5, -34, -55, 1048, 31, 0, -190, 1214]` (exact match in the extracted table). So code `0x15` → `m = 15`. Table in `CX88900_ALLLANG.bin` (a7R IVA backup, git-ignored, read-only): `T = 0x32e50`, modes 0–14 at `T+0x200+0x12·m`, modes 15–23 at `T+0x1100+0x12·(m-15)`; slot 23 at file `0x033fe0` matches the anchor, confirming the layout.
+
+Note: these 24 slots are **working-space color-reproduction matrices** (row-sum 1024), not sensor→primary gamut conversions, so identifying the 709 slot by matching a computed `M_SG3C→709 · B8` fails (wrong model) — the code→slot mapping is the correct route. The matrix is gentle (diagonal 963/1133/1370, slight desaturation), matching S-Cinetone's natural color; the earlier analytical fit's matrix (diagonal ≈ 1739) was oversaturated. The look rotation lives in the 3D LUT (slot 1), not the matrix.
+
+### Complete firmware-exact S-Cinetone preset (for the a7R IVA)
+
+All three components are now firmware-exact and assembled (host-side, not committed; delivered outside the frozen `mods/` tree):
+
+- **Gamma:** base-curve row 39 resampled to the a7R IVA EC-gamma record-31 knot grid via an S-Log3 reflectance bridge (`k = 5.02e-5` from the a1's own S-Log3 row 31), 96 × uint16, white `0xFFC0`, 75 active knots then firmware hard-clip to white (reflectance ≈ 1.7). 16-bit precision (64× finer than the prior 10-bit fit).
+- **Matrix:** `color_q10 = [963, 86, -25, -31, 1133, -78, -24, -322, 1370]` (slot m=15).
+- **3D LUT:** backup record `0x02a40005` (slot 1), 5×9×9 YCbCr signed-byte deltas, packed to the 1215-byte `refadr` format (3 planar 405-byte planes), 520 non-zero deltas.
+
 ## Boundaries
 
-Host tooling only: Ghidra headless on a read-only, git-ignored CP image, and an offline read-only Python byte scan of a read-only, git-ignored factory backup. No camera, USB, SD, or `/dev/mem` access. No firmware, raw dumps, or decompiled C is committed — only addresses, the register/struct layout, and the plain-English selection contract.
+Host tooling only: Ghidra headless on a read-only, git-ignored CP image, and an offline read-only Python byte scan of read-only, git-ignored factory backups (a7R V `CX89200_ALLLANG.bin` and a7R IVA `CX88900_ALLLANG.bin`). No camera, USB, SD, or `/dev/mem` access. No firmware, raw dumps, or decompiled C is committed — only addresses, the register/struct layout, matrix/LUT coefficient values that are camera-tuning constants (not copyrightable code), and the plain-English selection contract.
