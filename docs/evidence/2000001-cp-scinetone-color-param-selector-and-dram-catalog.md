@@ -156,6 +156,32 @@ Decoding record `0x02a40005` as a 5×9×9 YCbCr delta LUT (idx = `81·iY + 9·iC
 
 Cross-slot: RMS delta / outward-chroma projection = slot0 `3.0 / −1.7` (subtle chroma-only, luma flat), **slot1 `8.9 / −5.1` (cinematic: soft highlights + desaturation)**, slot2 `71.6 / +41.0` (extreme saturation boost — not cinematic), slot3 `0.0 / 0.0` (identity/Standard). Only slot 1 combines the soft-highlight tone curve and muted chroma of S-Cinetone. This is independent photometric support for the slot-1 identification (still an inference, not a runtime-confirmed proof).
 
+### Gamma selector switch + matrix selection decoded (observation)
+
+**Gamma selector `FUN_002ee4e0`** switch on `param_1` (CP gamma enum = `develop[0x680]`) → `(record_idx=*param_6, curve_code=*param_7)`; defaults `(0, 0xff)`:
+`case 0→(2,0x51)`, `0xa→(0xd,0x50) or →0x16`, `0x16→(1,4)`, `0x18→(4,0x20)`, `0x19→(5,0x21)`, `0x1a→(6,0x22)`, `0x1b→(7,0x23)`, `0x1c→(9,0x47)`, `0x1d→(8,0x43)`, `0x1f→(0xb,0x53)` (or `(0xc,0x54)` when `PP_COLOR_MODE ∈ {11,18,19,20}`), `0x20-0x23→(0x10,0x57)`, `0x24→(0x11,0x64)`; default → "Unexpected Gamma Selection". `record_idx→develop+0x4f2`, `curve_code→+0x4f4`. **Remap open**: `develop[0x680]` is copied from `src[0x3e8]` (`FUN_002eaf5c`), an upstream struct-copy chain — the `PP_GAMMA_TYPE → param_1` map is runtime-fed, not a local switch. Gamma curve table lives at DRAM `0x6458443c` (above the image), i.e. boot-assembled/backup-backed like the LUTs.
+
+**AP-side gamma enum pinned; SCHROME→CP case inferred.** `appFw.so` holds an ordered PP-gamma value-name list (reflection block `setting_pictureprofile_gamma0`): `MOVIE(0), STILL(1), SCHROME(2), CINE1(3)…CINE4(6), ITU709(7), ITU709_800(8), SLOG2(9), SLOG3(10), HLG(11), HLG1-3(12-14), STANDARD(15)` — so **S-Cinetone = PP-gamma index 2** (`GAMMA_SCHROME`, confirmed `=S-Cinetone` via `GAMMA_SCINETONE_MSG`; its PP ISO sensitivities are exactly `100/125/320`, cross-validating the base-ISO section below). Mapping PP→CP imaging codes is **inference, not proof**: the CINE1-4 run (four consecutive PP entries) aligns with CP cases `0x18-0x1b`, which places SCHROME (just before CINE1) at CP case **`0x16` → `(record_idx 1, curve_code 4)`**, with STILL at `0xa` just before. The PP→imaging remap is code-based in `appFw.so` (no contiguous table found; `appFw` not yet disassembled), so the `0x16` link is strongly anchored but unconfirmed, and the concrete curve points at gamma record 1 remain unread. Confirming needs the appFw remap (AArch64 analysis) or an emulated CP read.
+
+**Matrix selection is deterministic (static).** In `CalColorParamSlctMov` (`0x22aeec`), the `switch(PP_COLOR_MODE)` case `0x17` (SCHROME) sets only the look byte `local_2c=1` and leaves the matrix selector at its initialised defaults **category `uStack_2a=4`, matrix-code `cStack_2b=0x15` (21)**. The secondary override `FUN_0022c038` is gated by `DAT_012a9be4&1` (default off), so in the normal path SCHROME's matrix is fixed `(cat 4, code 0x15)` — unlike the LUT slot, the matrix *selection* is not runtime-gated. The matrix fetch is `FUN_006aca4c(out, code, ctx)` (orchestrator `FUN_006a82f8` → selector, then `FUN_00229dc4` reads `output+1`=code and calls the fetch): `uVar2 = DAT_012abfe4[code]` (a remap byte table, clamp `>0x27→0`); matrix entry `= 0x12ac034 + uVar2*0x40` (`0x40`-byte entries); final `= base(FUN_006acb2a) + entry`, 3 rows at `+0/+0x10/+0x20`. **Both `0x12ac034` and `DAT_012abfe4` are above the CP image (`> ~0x1100d68`) — boot-assembled CP RAM, reformatted into `0x40`-byte entries**, not the 18-byte Q10 matrices found in the raw backup. So the matrix *selection* is static/deterministic (SCHROME → code `0x15`), but its concrete coefficients, like the LUT and gamma, resolve through a **boot-assembled catalog** (remap table + reformatted entries + a base matrix); extracting them needs the backup→RAM assembly mapping, not a direct backup-slot read. (An earlier guess that code `0x15` → backup `+0x1100` was disproved by this fetch code.)
+
+### Boot-assembly mapping resolved — catalogs are backup-readable (observation)
+
+The DRAM/CP-RAM catalogs are **not unreachable**: the registrar copies each backup record **verbatim** (memcpy) to a fixed RAM region whose base VA is listed statically in the region-pointer table at CP-image file offset `0xe699c0` (VA `0xf719c0`). Reading it (19 entries, `{region_VA, backup_id}`):
+
+| record | region VA | role |
+| :-- | :-- | :-- |
+| `0x02a40000` | `0x12a9be4` | sparse coeff block |
+| `0x02a40001` | `0x12aade4` | config + matrix catalog (`0x12ac034`) + remap (`0x12abfe4`) |
+| `0x02a40002` | `0x150040c` | base-matrix source (`DAT_015004xx`) |
+| `0x02a40003` | `0x150070c` | — |
+| `0x02a40004..07` | `0x152fdb3 + k·0x500` | the 4 full-LUT slots |
+| `0x02a40009/0b/0d/0e` | `0x12acde4 / 0x12ad1e4 / 0x12ad2e4 / 0x12b42e4` | — |
+
+So any boot-assembled catalog VA maps to a backup file offset: `backup = record_data_start + (VA − region_base)`; record `0x02a40001` data starts at file `0x1b7620` (↔ VA `0x12aade4`). Applied to the matrix: `code 0x15 → DAT_012abfe4[0x15]=1 → catalog entry 1` at file `0x1b7620+0x1250+0x40 = 0x1b88b0`. That entry is a **delta over a base** (`FUN_006acb2a`, base from record `0x02a40002`) and does not normalise to Q10 1024 — i.e. the code-selected catalog is a secondary colour param; the main Q10 matrix is category-selected (SCHROME category `4`) through a different consumer. Net: the "boot-assembled ⇒ not statically reachable" boundary is **lifted** (every catalog is now backup-addressable).
+
+**Conclusion — SCHROME has no look-specific colour-reproduction matrix.** Tracing the orchestrator `FUN_006a82f8`'s consumers (`FUN_006aca4c` = chroma curve/gain `0x40`-byte catalog; `FUN_006ab758` = AWB region math; `FUN_006ad0fe` = WB gain triple, writes 6 shorts with unity `0x100`) shows none is a per-look 3×3. And the selector case `0x17` leaves **both** category (`4`) and code (`0x15`) at their **defaults**, setting only the look byte — i.e. SCHROME reuses the shared default colour matrix. So the "S-Cinetone matrix" is not a distinct selectable entity; S-Cinetone's identity is the **3D LUT slot 1** (extracted, firmware-exact) plus the **SCHROME gamma curve** (the one look-specific piece still unread; now reachable via the backup→RAM mapping above). No per-look matrix coefficients are asserted, because none exists.
+
 ### S-Cinetone base-ISO shift (observation)
 
 `appFw.so` defines model-difference minimum-ISO parameters bound to SCHROME gamma, each in still and movie variants:
