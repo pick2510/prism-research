@@ -236,7 +236,9 @@ Octave-doubling segmentation is the canonical way to sample a **linear** signal 
 
 Consequence: **row 39 is an exact function of 16-bit linear input**, with every sample abscissa known from the firmware. This is the same class of axis the BIONZ X EC-gamma stage uses (13-bit linear knots, see [E0505](0505-av-cam-cc-3dlut-and-ec-gamma-pipeline.md)), so porting row 39 to the a7R IVA EC-gamma is a well-defined linear→linear resample rather than a blind one. (The earlier concern that a uniform resample would misplace the tone is confirmed: the axis is strongly non-uniform/shadow-dense.)
 
-## Resolved — the S-Cinetone color matrix is a7R IVA backup slot m=15 (code 0x15 / 709) (2026-12-18)
+## Resolved — the S-Cinetone color matrix is a7R IVA backup slot m=15 (code 0x15 / 709) (2026-12-18) — RETRACTED 2026-12-19
+
+> **Retracted by [E2000003](2000003-bionz-xr-scinetone-16-axis-lmat.md).** The `0x15..0x1d → m = 15..23` mapping below has no code behind it: no CP code reads the 24-slot table (checked in the a7R V, ILCE-1 and ILCE-6700 CPs). The anchor was also wrong: S-Gamut3.Cine is code `0x1b` in the selector, and the a7R IVA PP8 `cc_out` holds `m = 22`. The BIONZ XR matrix is a 16-axis hue `Lmat`, and code `0x15` selects Lmat index 1 of record `0x02a4000d`. The text below is kept as written for the record.
 
 The S-Cinetone color-reproduction matrix (`PP_COLOR_MODE 23` → matrix code `0x15`) is, on the ILCE-7RM4A, the 24-slot color-mode table entry **m = 15** (B-block slot 0): Q10 `[963, 86, -25, -31, 1133, -78, -24, -322, 1370]` (each row sums to 1024). The matrix is **byte-identical between the a7R V and a7R IVA** (shared 61 MP sensor); the ILCE-1 differs (different sensor), so the matrix must be read from the a7R V/IVA backup, not the a1 CP image used for the gamma/LUT work.
 
@@ -246,10 +248,10 @@ Note: these 24 slots are **working-space color-reproduction matrices** (row-sum 
 
 ### Complete firmware-exact S-Cinetone preset (for the a7R IVA)
 
-All three components are now firmware-exact and assembled (host-side, not committed; delivered outside the frozen `mods/` tree):
+All three components were assembled (the matrix entry is superseded, see below; gamma and LUT unchanged) (host-side, not committed; delivered outside the frozen `mods/` tree):
 
 - **Gamma:** base-curve row 39 resampled to the a7R IVA EC-gamma record-31 knot grid via an S-Log3 reflectance bridge (`k = 5.02e-5` from the a1's own S-Log3 row 31), 96 × uint16, white `0xFFC0`, 75 active knots then firmware hard-clip to white (reflectance ≈ 1.7). 16-bit precision (64× finer than the prior 10-bit fit).
-- **Matrix:** `color_q10 = [963, 86, -25, -31, 1133, -78, -24, -322, 1370]` (slot m=15).
+- **Matrix (superseded 2026-12-19):** single-matrix Lmat approximation `color_q10 = [1023, -94, 95, -37, 1121, -60, 120, -122, 1026]` ([E2000003](2000003-bionz-xr-scinetone-16-axis-lmat.md) §5; derived model, not firmware-exact). Retracted original: `[963, 86, -25, -31, 1133, -78, -24, -322, 1370]` (slot m=15).
 - **3D LUT:** backup record `0x02a40005` (slot 1), 5×9×9 YCbCr signed-byte deltas, packed to the 1215-byte `refadr` format (3 planar 405-byte planes), 520 non-zero deltas.
 
 ## Resolved — the a7R IVA picture-profile state is a PP on/off flag, not a slot index (2026-12-18)

@@ -1,0 +1,22 @@
+{
+  "evidence": "E2000003",
+  "description": "Single 3x3 Q10 approximation of the ILCE-7RM5 (a7R V) S-Cinetone 16-axis hue linear matrix (Lmat), for BIONZ X bodies that take one color-mode matrix. Derived model: the mean of the 16 per-axis matrices of the base illuminant set, rounded, with each diagonal adjusted so the row sums to 1024. Contains no firmware bytes.",
+  "format": "Q10 row-major 3x3, identity = 1024, rows sum to 1024",
+  "q10": [1023, -94, 95, -37, 1121, -60, 120, -122, 1026],
+  "source": {
+    "selector_code": "0x15",
+    "lmat_index": 1,
+    "illuminant_set": 0,
+    "illuminant_set_reason": "With all AWB light-source weights at zero the CP builder returns set 0 unchanged; sets 1 and 2 are blended in by those weights.",
+    "diagonal_base_assumed": 1024,
+    "diagonal_base_status": "assumed, not traced (colour-state +0x1a0/+0x1a2/+0x1a4)"
+  },
+  "fit_quality": {
+    "method": "axis mean; equals the average of chroma-weighted least-squares single-matrix fits over all 32 hue conventions (16 axis rotations x 2 directions)",
+    "per_convention_spread_q10_std": [[21.4, 24.8, 20.9], [21.0, 23.0, 21.1], [11.1, 12.8, 12.5]],
+    "rms_residual_linear_0_to_1": {"best_convention_lsq": 0.0211, "worst_convention_lsq": 0.0294, "axis_mean_range": [0.0231, 0.0327]},
+    "test_set": "20000 uniform random linear RGB triples in [0,1], hue from the BT.709 Cb/Cr angle, piecewise-linear interpolation between adjacent axes"
+  },
+  "status": "approximation, not firmware-exact; hue-selective part of Lmat (about 2-3 % RMS) is not representable by one 3x3",
+  "replaces": "the retracted slot m=15 matrix [963, 86, -25, -31, 1133, -78, -24, -322, 1370] of E2000001/E2000002"
+}

@@ -2256,7 +2256,8 @@
         "C2667",
         "C2669",
         "C8169",
-        "C2000001"
+        "C2000001",
+        "C2000002"
       ],
       "inactive_claims": [
         "C7940"
@@ -3902,7 +3903,8 @@
       ],
       "anchor": "imaging-pipeline.md#img-cp-color-param-selector",
       "active_claims": [
-        "C2000001"
+        "C2000001",
+        "C2000002"
       ],
       "inactive_claims": []
     },
@@ -28704,6 +28706,31 @@
         "id": "C2000001",
         "file": "2000001-cp-scinetone-color-param-selector-and-dram-catalog.md",
         "status": "open"
+      },
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C2000002",
+        "file": "2000001-cp-scinetone-color-param-selector-and-dram-catalog.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2000002": [
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C2000002",
+        "file": "2000002-scinetone-firmware-exact-definition-and-a7riva-port.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2000003": [
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C2000002",
+        "file": "2000003-bionz-xr-scinetone-16-axis-lmat.md",
+        "status": "verified-offline"
       }
     ],
     "E2001": [
@@ -67531,6 +67558,9 @@
     "2000002-scinetone-firmware-exact-definition-and-a7riva-port.md": [
       "imaging-pipeline"
     ],
+    "2000003-bionz-xr-scinetone-16-axis-lmat.md": [
+      "imaging-pipeline"
+    ],
     "2001-avcam-panorama-callback-registration-and-consumers.md": [
       "imaging-pipeline",
       "qemu-a6400"
@@ -73802,6 +73832,9 @@
       "imaging-pipeline"
     ],
     "data/2000002-scinetone-lut-fit.json": [
+      "imaging-pipeline"
+    ],
+    "data/2000003-scinetone-lmat-approx.json": [
       "imaging-pipeline"
     ],
     "external-a5000-mods/README.md": [

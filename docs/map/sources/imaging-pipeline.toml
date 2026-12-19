@@ -10,6 +10,8 @@ av-cam CC 3D LUT and gamma, the Arrivederci/ARRI color work, debayer/PSF/detail 
 evidence_span = "see record index"
 reviewed = "2026-12-01"
 records = [
+  "E2000003",
+  "data/2000003-scinetone-*.json",
   "E2000002",
   "data/2000002-scinetone-*.json",
   "E2000001",
@@ -6688,3 +6690,10 @@ entities = ["img.cp-color-param-selector", "img.cc-lut"]
 status = "open"
 text = "In the BIONZ XR CP, CalColorParamSlctMov (0x22aeec) dispatches on PP_COLOR_MODE (ctx+0x17) and gives S-Cinetone (23, SCHROME) a unique case (0x22b3d6) setting a look descriptor byte; FUN_00228d9c resolves the descriptor to a pointer (entry*0xa2+0x1530cb3, or a step-0x500 switch) into a color-param catalog above the CP image in DRAM, i.e. assembled at boot. The exact S-Cinetone 3x3/gamma/LUT coefficients are not reachable from the static image; the mechanism and addresses are fixed, the coefficient mapping is open."
 evidence = ["E2000001"]
+
+[[claim]]
+id = "C2000002"
+entities = ["img.cp-color-param-selector", "img.cc-lut"]
+status = "verified-offline"
+text = "On the ILCE-7RM5 (a7R V) BIONZ XR CP the colour matrix is a 16-axis hue linear matrix (Lmat), not one 3x3 per colour mode: FUN_0071d37c builds sixteen Q10 3x3 matrices per frame from six colour-difference coefficients per axis in backup record 0x02a4000d (index = rec[0x196 + code]; per-axis sets at +0x1e0 + idx*0x300 + t*0xc0 + k*0xc for three AWB-blended illuminant sets; axis positions at +0x100), and S-Cinetone's selector code 0x15 maps to Lmat index 1. No CP code reads the 24-slot 18-byte table of record 0x02a40001, so the earlier slot m=15 matrix of E2000001/E2000002 is retracted. The diagonal base and hue convention are not traced; a single-3x3 approximation for BIONZ X is a derived model, not firmware-exact."
+evidence = ["E2000003", "E2000001", "E2000002"]

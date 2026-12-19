@@ -3,6 +3,7 @@
 - **ID:** E2000002
 - **Date:** 2026-12-18
 - **Claim:** Sony's S-Cinetone picture profile is defined in firmware by three separable components — a **recording gamma** (BIONZ XR CP base-curve **row 39**), a **color-reproduction matrix** (the shared **BT.709 matrix**, selector code `0x15` = backup color-mode slot `m=15`), and a **3D LUT** (factory-backup record `0x02a40005`, "slot 1") — bundled by the `PP_COLOR_MODE`/`PP_GAMMA_TYPE` selector path of [E2000001](2000001-cp-scinetone-color-param-selector-and-dram-catalog.md). The gamma and the matrix are **statically proven firmware-exact**; the LUT slot identity is a **strong inference** (the look→slot binding is written at runtime, not statically). All three are portable to the ILCE-7RM4A (a7R IVA, BIONZ X): the matrix is already latent in the a7R IVA factory backup (byte-identical to the a7R V), while the gamma and LUT are brought over from the BIONZ XR firmware and reshaped to the a7R IVA EC-gamma / 3D-LUT formats.
+- **Correction (2026-12-19, [E2000003](2000003-bionz-xr-scinetone-16-axis-lmat.md)):** the matrix part of this record is **retracted**. Slot `m = 15` is not S-Cinetone's matrix. The `0x15 → m = 15` mapping had no code behind it, and its `0x1d → m = 23` anchor was wrong. The a7R V CP never reads the 24-slot table. Its colour matrix is a 16-axis hue `Lmat` (selector code `0x15` → Lmat index 1). The a7R IVA port's matrix is now the single-matrix approximation `[1023, -94, 95, -37, 1121, -60, 120, -122, 1026]` from E2000003 (a derived model, not firmware-exact). The selection fact (SCHROME keeps code `0x15`), the gamma and the LUT sections stand. The original text below is kept as written; matrix statements in it are superseded.
 - **Status:** gamma = **verified-offline** (static CP row-mapper + firmware emulator, bit-exact) and white-paper-cross-checked; matrix = **verified-offline** (static CP selector, three independent paths) with the coefficients read from a factory backup; 3D-LUT slot = **strong inference** (photometric character + deterministic look byte + elimination), not a single-instruction static proof, because the look→slot binding is runtime-configured; base-ISO floor = **owner-verified from the camera**. No camera, USB, SD, or `/dev/mem` access by this analysis; no firmware, raw dumps, LUT bytes, or decompiled C committed.
 - **Firmware hash / artifact configuration** (all firmware-derived, local, git-ignored; never committed; read-only):
   - BIONZ XR CP image (gamma + matrix selectors, LUT builder): `cpapp-b.bin` (ILCE-1), `16,743,272 B`, SHA-256 `5c8528f46f5a8aa49179089c82b5944ef6b260a859e30a93f53a9b46c4208b12`. Ghidra 12.2 headless, `ARM:LE:32:v7`, Thumb forced, flat base **VA = file_offset + 0x108000**; switch/aggressive-instruction/param-ID analyzers disabled (32 GiB heap). Also executed under a Unicorn harness (gamma only).
@@ -19,7 +20,7 @@ The appFw creative-look enum `SCHROME` resolves to two imaging selectors — `PP
 | Component | Firmware identity | Confidence |
 | --- | --- | --- |
 | Recording gamma | CP base-curve **row 39** (`GetMainGamma`), 16-bit linear input | **proven** (static + emulator, bit-exact) |
-| Color matrix | BT.709 matrix, selector code `0x15` = backup slot `m=15` | **proven** (static, three paths); coefficients from backup |
+| Color matrix | selector code `0x15` → 16-axis Lmat index 1 ([E2000003](2000003-bionz-xr-scinetone-16-axis-lmat.md)); ~~backup slot `m=15`~~ (retracted) | code: proven; slot `m=15`: **retracted** |
 | 3D LUT | factory-backup record `0x02a40005` ("slot 1"), 5×9×9 YCbCr | **strong inference** (runtime-bound; char + elimination) |
 | Base-ISO floor | 125 | **owner-verified** from the camera |
 
@@ -58,7 +59,9 @@ Shape (observation): the curve is black at input 0; it lifts shadows very steepl
 
 **White-paper cross-check (observation; log-reflectance domain).** The shape above is on the firmware's raw linear→output axis; the perceptual "contrast" traits Sony publishes are naturally stated in a log-reflectance / stops domain. Re-expressing row 39 against scene reflectance in stops (the render-pipeline analysis, see the groundtruth note), it matches Sony's public S-Cinetone description on every testable trait: shadow slope 0.69 vs Rec709 0.56 ("high contrast at low luminance"), highlight slope 0.76 vs 1.13 ("low contrast at high luminance"), and a knee that softens from ≈70% output ("highlight contrast lowers from the 70% video level"). The two framings are consistent — the steep lift and early white-clip on the linear axis are the same curve a stops view renders as a gentle, low-contrast highlight rolloff. The ~1.5% black is a separate pedestal stage.
 
-## 3. Color matrix — the BT.709 matrix, code 0x15 = slot m=15 (proven)
+## 3. Color matrix — the BT.709 matrix, code 0x15 = slot m=15 (retracted 2026-12-19)
+
+> **Retracted by [E2000003](2000003-bionz-xr-scinetone-16-axis-lmat.md).** The "Selection" paragraph (code `0x15`) stands. The "Coefficients" paragraph does not: no CP code reads the 24-slot table, and code `0x15` selects Lmat index 1 of record `0x02a4000d`.
 
 **Selection (observation).** `CalColorParamSlctMov` (`0x22aeec`) initializes `category = 4`, matrix `code = 0x15`, `look = 0xff`, then dispatches on `PP_COLOR_MODE`. Case `0x17` (SCHROME) sets **only** the look byte (`= 1`) and leaves `category`/`code` at their defaults. So S-Cinetone has **no bespoke per-look 3×3**: its color matrix is the default `code 0x15`. Code `0x15` is positively identified as the **BT.709** matrix by three independent static paths: (1) SCHROME defaults to it; (2) the "709" color mode (`PP_COLOR_MODE 0x15`) also falls through to code `0x15`; (3) the Cinematic/V-Log "S-Cinetone Look" override (`FUN_0022c038`, gated by `DAT_012a9be4 & 1`, default off) case 2 → code `0x15` (its siblings map to distinct codes `0x28/0x22/0x1f/0x32/0x33`). This matches Sony's statement that the base of S-Cinetone is BT.709.
 
@@ -78,7 +81,7 @@ appFw defines `PRM_HAITA_model_diff_{iso_sensitivity_min, normal_iso_range_min}_
 
 ## 6. a7R IVA port — how each component maps
 
-- **Matrix:** no injection needed — slot `m = 15` is already present and byte-identical in the a7R IVA backup; the port is a slot selection (`color_q10 = [963, 86, -25, -31, 1133, -78, -24, -322, 1370]`).
+- **Matrix (superseded, see E2000003 §5):** the port now uses the single-matrix approximation `color_q10 = [1023, -94, 95, -37, 1121, -60, 120, -122, 1026]`. Original text, retracted: no injection needed — slot `m = 15` is already present and byte-identical in the a7R IVA backup; the port is a slot selection (`color_q10 = [963, 86, -25, -31, 1133, -78, -24, -322, 1370]`).
 - **Gamma:** row 39 is resampled from the BIONZ XR 16-bit-linear octave grid onto the a7R IVA EC-gamma record-31 knot grid (the same linear-knot class, [E0505](0505-av-cam-cc-3dlut-and-ec-gamma-pipeline.md)) via an S-Log3 reflectance bridge (`k = 5.02e-5`, from the a1's own row 31) — a well-defined linear→linear resample, not a blind one. 96 × uint16, white `0xFFC0`, ~75 active knots then the firmware hard-clip to white (reflectance ≈ 1.7, so no highlights are invented).
 - **3D LUT:** the slot-1 planar YCbCr deltas are hardware-packed to the a7R IVA `lut3d_hw[405]` format — `word32 = ((ΔY & 0x7f) << 16) | ((ΔCb & 0x7f) << 8) | (ΔCr & 0x7f)` placed at `lut3d_hw[perm[n]]`, where `perm` is the `uint16[405]` permutation at `av-cam.bin` file offset `0x91b604` (verified a permutation of `0..404`); the planar↔packed round-trip is exact.
 
@@ -86,7 +89,7 @@ The assembled preset (gamma + matrix + LUT) is firmware-exact for the matrix and
 
 ## 7. Committable firmware-byte-free approximation (gamma + LUT fits)
 
-The exact gamma (129 int32) and 3D LUT (1215 signed bytes) are firmware-derived and are not committed or distributed (§Boundaries). For an open, in-repository build, each was replaced by a **derived analytic model** that contains no firmware bytes — the same category as the repository's existing parametric look presets. These are **approximations, not firmware-exact**; the exact tables remain release-only assets. The matrix needs no fit (its 9 Q10 values are camera-tuning constants, already stated in §3).
+The exact gamma (129 int32) and 3D LUT (1215 signed bytes) are firmware-derived and are not committed or distributed (§Boundaries). For an open, in-repository build, each was replaced by a **derived analytic model** that contains no firmware bytes — the same category as the repository's existing parametric look presets. These are **approximations, not firmware-exact**; the exact tables remain release-only assets. The matrix needs no fit (its 9 Q10 values are camera-tuning constants, already stated in §3). *(Superseded: the matrix is the single-matrix Lmat approximation of [E2000003](2000003-bionz-xr-scinetone-16-axis-lmat.md), `data/2000003-scinetone-lmat-approx.json`, itself a derived model.)*
 
 **Gamma fit** (`data/2000002-scinetone-gamma-fit.json`): a monotone 3-term saturating model on normalized 16-bit-linear input `x`,
 
@@ -103,7 +106,7 @@ with `ymax = 0.99902`, clip `x = 0.5`, and terms `(a,s,p) = (0.78643, 0.055997, 
 ## 8. Confidence ledger
 
 - **Proven (static + emulator):** the gamma is base-curve row 39 (`DAT_00cc0428[0x11]`, `GetMainGamma` reproduced bit-exact); its input domain is 16-bit linear with the firmware-defined octave abscissae; the matrix is the BT.709 matrix (code `0x15`, three independent selection paths) and SCHROME sets no bespoke 3×3.
-- **Proven mapping, backup-read coefficients:** matrix code `0x15 → m = 15` (validated at the `0x1d → m = 23` anchor); the Q10 values are read from a read-only factory backup (tuning constants).
+- **Retracted (2026-12-19, E2000003):** matrix code `0x15 → m = 15` (validated at the `0x1d → m = 23` anchor); the Q10 values are read from a read-only factory backup (tuning constants).
 - **Strong inference (not single-instruction proof):** the 3D LUT is slot 1 (`0x02a40005`) — the binding is runtime-written, identified by photometric character + deterministic look byte + elimination of slots 0/2/3.
 - **Owner-verified from the camera:** base-ISO floor 125.
 - **Retracted along the way:** `cpImg.dat` as the catalog source (it is OSD); backup record `0x02a40000` as a gamma curve (it is a sparse coefficient block); the appFw `SELECT_LUT_SDR_S_CINETONE` enum as corroboration (it drives the monitoring/Gamma-Display-Assist `.cube` path, a different subsystem); and an earlier oversaturated analytical matrix fit.
