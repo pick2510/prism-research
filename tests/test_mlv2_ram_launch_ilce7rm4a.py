@@ -83,7 +83,7 @@ class RamLaunchIlce7rm4aTests(unittest.TestCase):
         self.assertIn("'/viewUnified2\\.so$'", self.code)
 
     def test_colour_mods_go_to_the_core_color_folder(self):
-        self.assertIn('Arrivederci.mod|FilmSimulations.mod) d=$mods/Color', self.code)
+        self.assertIn('Arrivederci.mod|FilmSimulations.mod|SCineTone.mod) d=$mods/Color', self.code)
         self.assertNotIn('FilmSims3D', self.code)
 
     def test_no_ilce7m3_markers_leak(self):

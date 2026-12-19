@@ -191,7 +191,7 @@ fi
 for item in *.mod; do
     [ -f "$item" ] || continue
     d=$mods
-    case "$item" in Arrivederci.mod|FilmSimulations.mod) d=$mods/Color; "$bb" mkdir -p "$d" ;; esac
+    case "$item" in Arrivederci.mod|FilmSimulations.mod|SCineTone.mod) d=$mods/Color; "$bb" mkdir -p "$d" ;; esac
     "$bb" mv -f "$item" "$d/$item"
 done
 run_tmo "$reader" --present
